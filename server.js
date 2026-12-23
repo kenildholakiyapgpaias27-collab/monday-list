@@ -8,7 +8,7 @@ const path = require('path');
 const KEY = process.env.HUNTER_API_KEY || '';
 const HUNTER = process.env.HUNTER_BASE || 'https://api.hunter.io';
 // Only the shortlisted companies can be looked up, so credits cannot be spent on anything else.
-const DOMAINS = new Set(['gradial.com', 'sandstone.com', 'happyrobot.ai', 'knightfintech.com', 'elyos.ai', 'higharc.com', 'mind.io']);
+const DOMAINS = new Set(['gradial.com', 'sandstone.com', 'happyrobot.ai', 'knightfintech.com', 'elyos.ai', 'higharc.com', 'mind.io', 'petual.ai', 'hercules.app', 'rematiq.com', 'joinformal.com', 'arva.ai', 'stepsecurity.io', 'ivo.ai', 'ema.co', 'rapidcanvas.ai', 'assorthealth.com', 'reco.ai', 'clueso.io', 'greptile.com', 'aerchain.io', 'agavehealth.com']);
 const FILES = { '/': ['index.html', 'text/html'], '/index.html': ['index.html', 'text/html'], '/hubspot-companies.csv': ['hubspot-companies.csv', 'text/csv'] };
 const ROLES = [/chief information security|\bciso\b|chief security|head of (information )?security/i, /\bcto\b|chief technology/i,
   /(vp|vice president|head|svp)( of)? engineering/i, /founder/i, /\bceo\b|chief executive/i];
