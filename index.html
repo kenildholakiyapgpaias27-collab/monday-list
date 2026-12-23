@@ -317,7 +317,9 @@ const LAST=['Bhatt','Keller','Moreno','Iyer','Walsh','Haddad','Nguyen','Fischer'
 const TITLES=[['CTO','The CTO usually owns security questionnaires at this size.'],['VP Engineering','Engineering owns security work when no security lead is listed.'],['Head of Security','Owns the certification program directly.'],['COO','Operations owns compliance when there is no security hire.'],['Co-founder and CEO','Founder still runs enterprise deals and security reviews.']];
 
 /* ---------- state ---------- */
-let LIVE=false;try{LIVE=localStorage.getItem('monday-list-mode')==='live'}catch(e){}
+/* A plain static host has no connectors, so it always runs the sample data. */
+const STATIC=/(\.onrender\.com|\.vercel\.app|^localhost|^127\.0\.0\.1)$/.test(location.hostname);
+let LIVE=false;try{LIVE=!STATIC&&localStorage.getItem('monday-list-mode')==='live'}catch(e){}
 let KEY=LIVE?'monday-list-live-v1':'monday-list-v1';
 function fresh(){return{v:1,now:LIVE?realNow():START,sheetId:'',fetcherId:FETCHER,discoverId:DISCOVER,listSize:10,cands:[],curRun:0,runs:[],paused:false,extBusy:[],busyAt:0,sender:'Priya',buffer:30,listText:'',seq:1,rubric:{signals:DEF_SIGNALS.map(s=>Object.assign({on:true},s)),yes:LIVE?70:65,maybe:LIVE?50:40},companies:[],meetings:[],rules:[],edits:[],activity:[],unchanged:0,reviewed:0}}
 let S=load();
@@ -692,7 +694,7 @@ function viewOverview(){
   if(up)next.push(['Next call: '+byId(up.cid).name+' on '+fmtDate(up.start)+' at '+fmtTime(up.start)+' IST.','calendar','Calendar']);
   if(C.length&&!next.length)next.push(['Nothing waiting. Advance the clock or simulate a reply to see the next steps.','inbox','Replies']);
   return '<div class="wrap">'+
-  '<div class="banner"><b>How this works.</b> Hand it a list of websites. It decides who fits, finds the right person, drafts the email and waits for you. After you send, it sorts the replies, offers call times and books them. Your edits turn into style rules. '+(LIVE?'You are in live mode: research, drafts, replies, calendar and the CRM sheet use your connected accounts.':'Everything here runs on simulated data, so you can walk the whole loop in a couple of minutes. Switch to live mode in the Playbook to connect your accounts.')+'</div>'+
+  '<div class="banner"><b>How this works.</b> Hand it a list of websites. It decides who fits, finds the right person, drafts the email and waits for you. After you send, it sorts the replies, offers call times and books them. Your edits turn into style rules. '+(LIVE?'You are in live mode: research, drafts, replies, calendar and the CRM sheet use your connected accounts.':'Everything here runs on simulated data, so you can walk the whole loop in a couple of minutes. '+(STATIC?'Live mode, with real companies and email, works only on claude.ai.':'Switch to live mode in the Playbook to connect your accounts.')+'')+'</div>'+
   '<div class="tiles">'+[[analyzed,'companies read'],[C.filter(c=>c.verdict==='yes').length,'good fits'],[sent,'emails approved and sent'],[rep,'replies received'],[S.meetings.length,'calls booked'],[hrs.toFixed(1)+' h','research and drafting saved']].map(t=>'<div class="tile"><b>'+t[0]+'</b><span>'+t[1]+'</span></div>').join('')+'</div>'+
   '<div class="flow">'+[['1. Qualify','Reads each site against a written checklist.'],['2. Draft','Finds the person, writes a one-off email. You approve.'],['3. Replies','Sorts every reply and proposes the answer.'],['4. Calendar','Offers 30 min slots, books and invites.'],['5. CRM','Keeps every status current.'],['6. Learn','Your edits become rules for the next draft.']].map(f=>'<div><b>'+f[0]+'</b>'+f[1]+'</div>').join('')+'</div>'+
   '<div class="grid2"><section class="card"><div class="card-head"><h2>Next up</h2></div><div class="next">'+next.map(n=>'<div class="it"><span>'+esc(n[0])+'</span><button class="btn sm primary" data-a="nav" data-v="'+n[1]+'">'+esc(n[2])+'</button></div>').join('')+'</div></section>'+
@@ -716,7 +718,8 @@ function liveRow(c){
   return '<tr><td>'+(rk?'<span class="pill accent">#'+rk+'</span> ':'')+coCell(c)+'</td><td>'+(c.gateFail?pill('Excluded','bad'):vPill(c))+'<div class="bar"><span style="width:'+c.score+'%"></span></div></td><td>'+ev+note+'<button class="link sm" data-a="exp" data-id="'+c.id+'">'+(U.exp[c.id]?'Hide evidence':'Show gates and evidence')+'</button></td><td>'+(c.persona.name&&c.persona.name!=='Unknown contact'?'<b>'+esc(c.persona.name)+'</b><div class="muted sm">'+esc(c.persona.title)+'</div>':'<span class="muted sm">Not chosen yet</span>')+'</td><td>'+(c.hunting?'<span class="muted sm">Looking\u2026</span>':c.persona.email?'<span class="mono sm">'+esc(c.persona.email)+'</span><div class="muted sm">'+esc(c.persona.emailSrc||(c.persona.manual?'Added by you':'From a public page'))+'</div>':'<span class="muted sm">'+esc(c.persona.emailNote||'Not fetched yet')+'</span>')+'</td><td>'+act+'</td></tr>'+(U.exp[c.id]?'<tr class="exp"><td colspan="6">'+fitTable(c)+'</td></tr>':'');
 }
 function rankList(){
-  const el=S.companies.filter(c=>c.crit&&!c.gateFail&&!c.hold&&c.tier==='A'&&(c.run||0)===(S.curRun||0)).sort((a,b)=>b.score-a.score).slice(0,LS());
+  /* Repeats are allowed: every company that fails no rule can be listed. Confirmed ones come first, then this run's. */
+  const el=S.companies.filter(c=>c.crit&&!c.gateFail&&c.tier==='A').sort((a,b)=>(!!a.hold-!!b.hold)||(((b.run||0)===S.curRun)-((a.run||0)===S.curRun))||b.score-a.score).slice(0,LS());
   U.rank={};el.forEach((c,i)=>U.rank[c.id]=i+1);return el;
 }
 function listBanner(){
@@ -724,8 +727,8 @@ function listBanner(){
   const ex=C.filter(c=>c.gateFail).length,un=C.filter(c=>c.status==='error').length,hd=C.filter(c=>c.hold&&!c.gateFail).length,rd=C.filter(c=>c.crit).length;
   if(!rd&&!un)return '';
   let m='<b>Latest list: '+el.length+' of up to '+LS()+'.</b> ';
-  if(el.length)m+='Every company here passed all three rules: SaaS, relevant to our service, Series A to C.';
-  else m+='No company has passed all three rules yet.';
+  if(el.length)m+='No company here fails a rule. Rows marked for your call have a rule that could not be confirmed from a source.';
+  else m+='No company has passed the rules yet.';
   m+=' Nothing is padded: a shorter list is correct.';
   m+=' '+(ex?ex+' excluded by a gate. ':'')+(hd?hd+' held because a gate could not be verified. ':'')+(un?un+' unverified after retries. ':'');
   return '<div class="banner">'+m+'</div>';
@@ -747,7 +750,7 @@ const LS=()=>Math.max(1,Math.min(20,Number(S.listSize)||10));
 function liveTablesOld(rows){
   const on=rows.filter(c=>(U.rank&&U.rank[c.id])||c.status==='analyzing'),rest=rows.filter(c=>!on.includes(c)),old=rest.filter(c=>c.tier==='A'&&!c.gateFail&&!c.hold&&(c.run||0)!==(S.curRun||0)),off=rest.filter(c=>!old.includes(c));
   const head='<thead><tr><th>Company</th><th>Fit</th><th>Why it made the list</th><th>Next</th></tr></thead>';
-  const why=c=>c.status==='error'?(c.err||'Could not be verified'):(c.tier==='A'&&!c.gateFail&&!c.hold)?'Qualified with score '+c.score+', but the list holds 10 and this one ranked lower. It will not be repeated on a later list.':c.gateFail?'Failed a hard gate: '+c.gateFail:c.hold?c.hold:(c.score>S.rubric.yes?'':'Score '+c.score+', not above '+S.rubric.yes)+(c.zeros&&c.zeros.length?(c.score>S.rubric.yes?'':'. ')+'Scored 0 on: '+c.zeros.join(', '):'');
+  const why=c=>c.status==='error'?(c.err||'Could not be verified'):(c.tier==='A'&&!c.gateFail&&!c.hold)?'Qualified with score '+c.score+', but the list holds 10 and this one ranked lower.':c.gateFail?'Failed a hard gate: '+c.gateFail:c.hold?c.hold:(c.score>S.rubric.yes?'':'Score '+c.score+', not above '+S.rubric.yes)+(c.zeros&&c.zeros.length?(c.score>S.rubric.yes?'':'. ')+'Scored 0 on: '+c.zeros.join(', '):'');
   return '<section class="card flush"><div class="card-head" style="padding:14px 16px 0"><h2>Latest top 10 list ('+on.filter(c=>c.status!=='analyzing').length+')</h2></div>'+(on.length?'<div class="tbl"><table>'+head+'<tbody>'+on.map(rowList).join('')+'</tbody></table></div>':'<p class="hint" style="padding:0 16px 14px">No company has met the bar yet.</p>')+'</section>'+
   (old.length?'<section class="card"><details><summary class="link" style="cursor:pointer"><b>Earlier lists ('+old.length+')</b>: companies already given to you, never repeated</summary><div class="tbl" style="margin-top:10px"><table><thead><tr><th>Company</th><th>Score</th><th>On list from</th></tr></thead><tbody>'+old.map(c=>'<tr><td><b>'+esc(c.name)+'</b><div class="muted sm mono">'+esc(c.domain)+'</div></td><td>'+c.score+'</td><td class="sm">'+(c.run?esc(new Date(c.run).toLocaleDateString()):'earlier')+'</td></tr>').join('')+'</tbody></table></div></details></section>':'')+
   (off.length?'<section class="card"><details'+(off.some(c=>U.exp[c.id])?' open':'')+'><summary class="link" style="cursor:pointer"><b>Not on the list ('+off.length+')</b>: what blocked each one</summary><div class="tbl" style="margin-top:10px"><table><thead><tr><th>Company</th><th>Score</th><th>What blocked it</th></tr></thead><tbody>'+off.map(c=>'<tr><td><b>'+esc(c.name)+'</b><div class="muted sm mono">'+esc(c.domain)+'</div></td><td>'+(c.crit?c.score:'n/a')+'</td><td class="sm">'+esc(why(c))+(c.crit?' <button class="link sm" data-a="exp" data-id="'+c.id+'">'+(U.exp[c.id]?'Hide evidence':'Show evidence')+'</button>':'')+'</td></tr>'+(U.exp[c.id]&&c.crit?'<tr class="exp"><td colspan="3">'+fitTable(c)+'</td></tr>':'')).join('')+'</tbody></table></div></details></section>':'');
@@ -761,10 +764,10 @@ function liveTables(rows){
   keys.forEach(k=>groups[k]=groups[k].slice(0,LS()).map(c=>{inList.add(c.id);return c}));
   const off=rows.filter(c=>!on.includes(c)&&!inList.has(c.id));
   const head='<thead><tr><th>Company</th><th>Fit</th><th>Why it made the list</th><th>Contact</th><th>Email</th><th>Next</th></tr></thead>';
-  const why=c=>c.status==='error'?(c.err||'Could not be verified'):isQ(c)?'Qualified with score '+c.score+', but a list holds '+LS()+' and this one ranked lower. It will not be repeated on a later list.':c.gateFail?'Failed a hard gate: '+c.gateFail:c.hold?c.hold:(c.score>S.rubric.yes?'':'Score '+c.score+', not above '+S.rubric.yes)+(c.zeros&&c.zeros.length?(c.score>S.rubric.yes?'':'. ')+'Scored 0 on: '+c.zeros.join(', '):'');
+  const why=c=>c.status==='error'?(c.err||'Could not be verified'):isQ(c)?'Qualified with score '+c.score+', but a list holds '+LS()+' and this one ranked lower.':c.gateFail?'Failed a hard gate: '+c.gateFail:c.hold?c.hold:(c.score>S.rubric.yes?'':'Score '+c.score+', not above '+S.rubric.yes)+(c.zeros&&c.zeros.length?(c.score>S.rubric.yes?'':'. ')+'Scored 0 on: '+c.zeros.join(', '):'');
   const dt=k=>k>0?new Date(Number(k)).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Earlier';
   return '<section class="card flush"><div class="card-head" style="padding:14px 16px 0"><h2>Latest top '+LS()+' list ('+on.filter(c=>c.status!=='analyzing').length+')</h2>'+(on.some(needsContact)?'<button class="btn sm primary" data-a="contacts" '+(U.contacts?'disabled':'')+'>'+(U.contacts?'Finding contacts\u2026':'Get contacts and emails (up to '+on.filter(needsContact).length+' Hunter credits)')+'</button>':'')+'</div>'+(on.length?'<div class="tbl"><table>'+head+'<tbody>'+on.map(rowList).join('')+'</tbody></table></div>':'<p class="hint" style="padding:0 16px 14px">No company has met the bar yet.</p>')+'</section>'+
-  '<section class="card"><div class="card-head"><div><h2>Earlier lists ('+keys.reduce((n,k)=>n+groups[k].length,0)+')</h2><p class="muted sm">Companies already given to you. They are never repeated.</p></div>'+resetBtn()+'</div>'+
+  '<section class="card"><div class="card-head"><div><h2>Earlier lists ('+keys.reduce((n,k)=>n+groups[k].length,0)+')</h2><p class="muted sm">Companies from earlier runs. They can appear on the latest list again.</p></div>'+resetBtn()+'</div>'+
   (keys.length?keys.map(k=>'<div class="sec" style="margin-top:8px">'+esc(dt(k))+' \u00b7 '+groups[k].length+' companies</div><div class="tbl"><table><thead><tr><th>Company</th><th>Score</th><th>Round</th></tr></thead><tbody>'+groups[k].map(c=>'<tr><td><b>'+esc(c.name)+'</b><div class="muted sm mono">'+esc(c.domain)+'</div></td><td>'+c.score+'</td><td class="sm">'+esc(c.round||'')+'</td></tr>').join('')+'</tbody></table></div>').join(''):'<p class="hint">No earlier lists yet.</p>')+'</section>'+
   '<section class="card"><div class="card-head"><div><h2>Not on the list ('+off.length+')</h2><p class="muted sm">What blocked each one.</p></div>'+resetBtn()+'</div>'+(off.length?'<div class="tbl"><table><thead><tr><th>Company</th><th>Score</th><th>What blocked it</th></tr></thead><tbody>'+off.map(c=>'<tr><td><b>'+esc(c.name)+'</b><div class="muted sm mono">'+esc(c.domain)+'</div></td><td>'+(c.crit?c.score:'n/a')+'</td><td class="sm">'+esc(why(c))+(c.crit?' <button class="link sm" data-a="exp" data-id="'+c.id+'">'+(U.exp[c.id]?'Hide evidence':'Show evidence')+'</button>':'')+'</td></tr>'+(U.exp[c.id]&&c.crit?'<tr class="exp"><td colspan="3">'+fitTable(c)+'</td></tr>':'')).join('')+'</tbody></table></div>':'<p class="hint">Nothing yet.</p>')+'</section>';
 }
@@ -777,7 +780,7 @@ function viewList(){
   const n=parseDomains(S.listText||'').length;
   const bn=LIVE?listBanner():'';
   const rows=LIVE?[...S.companies].sort((a,b)=>{const w=c=>c.status==='analyzing'?-1:c.status==='error'?3:U.rank&&U.rank[c.id]?0:c.gateFail?2:1;return w(a)-w(b)||(U.rank&&U.rank[a.id]||99)-(U.rank&&U.rank[b.id]||99)||(b.score||0)-(a.score||0)}):S.companies;
-  return '<div class="wrap">'+bn+(LIVE?discCard():'')+''+(LIVE?'':'<section class="card"><div class="card-head"><div><h2>This week\'s list</h2><p class="muted">One website per line. Eight to fifteen is typical. Try your own domains too: unknown ones get a simulated read.</p></div></div><label class="f">Company websites<textarea id="listText" rows="7" placeholder="ledgerloop.io&#10;kestrelhd.com&#10;pagebridge.io" '+(U.running?'disabled':'')+'>'+esc(S.listText||'')+'</textarea></label><div class="row" style="margin-top:12px"><button class="btn primary" data-a="run" '+(U.running?'disabled':'')+'>'+(U.running?'Reading sites\u2026':'Run the agent')+'</button><button class="btn primary" data-a="findCands">Build this week\'s list from news feeds</button><span class="muted sm" id="listCount">'+n+' website'+(n===1?'':'s')+' recognised</span></div></section>')+
+  return '<div class="wrap">'+bn+(LIVE?discCard():'')+''+(LIVE?'':'<section class="card"><div class="card-head"><div><h2>This week\'s list</h2><p class="muted">One website per line. Eight to fifteen is typical. Try your own domains too: unknown ones get a simulated read.</p></div></div><label class="f">Company websites<textarea id="listText" rows="7" placeholder="ledgerloop.io&#10;kestrelhd.com&#10;pagebridge.io" '+(U.running?'disabled':'')+'>'+esc(S.listText||'')+'</textarea></label><div class="row" style="margin-top:12px"><button class="btn primary" data-a="run" '+(U.running?'disabled':'')+'>'+(U.running?'Reading sites\u2026':'Run the agent')+'</button><button class="btn primary" data-a="findCands">'+(STATIC?'Build the sample list':'Build this week\'s list from news feeds')+'</button><span class="muted sm" id="listCount">'+n+' website'+(n===1?'':'s')+' recognised</span></div></section>')+
   (S.companies.length?(LIVE?liveTables(rows):'<section class="card flush"><div class="tbl"><table><thead><tr><th>Company</th><th>Fit</th><th>Why it made the list</th><th>Who to email</th><th>Next</th></tr></thead><tbody>'+rows.map(rowList).join('')+'</tbody></table></div></section>')+(LIVE?emailsCard():'')+'<p class="hint">'+(LIVE?'Every score comes from the rubric in the Playbook and cites a page URL. No URL, no points.':'Every score is the sum of the checklist rows in the Playbook, each tied to a page you can open. Change the weights there and re-score.')+'</p>':'<section class="card empty">'+(LIVE?'No list yet. Click Build a new top 10 list above.':'No list yet. Use the sample list to see the agent work through ten companies.')+'</section>')+'</div>';
 }
 
@@ -1150,15 +1153,23 @@ async function findCandidates(){
   render();
 }
 async function buildWeek(){
+  if(STATIC){
+    if(U.running)return;
+    const todo=SEED.map(x=>x.d).filter(d=>!S.companies.some(c=>c.domain===d));
+    U.view='list';
+    if(!todo.length){render();toast('The sample list is already built, shown below.');return}
+    S.listText=todo.join('\n');return runAgent();
+  }
   if(!LIVE){A.mode();toast('Switched to live mode. Click the button again to start.');return}
   if(isPaused()||(U.disc&&U.disc.busy)||U.running)return;
   await findCandidates();
   const keep=U.disc&&U.disc.msg||'';
-  if(!(S.cands||[]).length){toast('No new candidates found this time. Companies from earlier lists are never repeated. Try again later.');return}
+  if(!(S.cands||[]).length&&!rankList().length){toast('No companies found yet. '+(keep||'Try again.'));return}
   const run=Date.now();S.curRun=run;S.runs.unshift({id:run,at:run});S.runs=S.runs.slice(0,30);save();
   U.disc={busy:true,msg:keep};
   let batches=0;
-  while(rankList().length<LS()&&batches<8&&!S.paused){
+  const fresh=()=>S.companies.filter(c=>c.run===run&&c.crit&&!c.gateFail&&c.tier==='A').length;
+  while(fresh()<LS()&&batches<8&&!S.paused){
     const todo=S.cands.filter(c=>!S.companies.some(x=>x.domain===c.domain)).slice(0,8);
     if(!todo.length)break;
     batches++;
@@ -1171,9 +1182,10 @@ async function buildWeek(){
   }
   U.disc.msg='Choosing a contact at each company and fetching the email\u2026';render();
   await contactsForList();
-  const n=rankList().length;
-  U.disc={busy:false,msg:n+' new companies on this list ('+S.companies.filter(c=>c.crit&&c.run===run).length+' read). '+(n<10?'That is every new company that passed all three rules. Companies from earlier lists are never repeated, and the list is not padded.':'')};
-  toast('Done: '+n+' new companies on the list.');render();
+  const list=rankList(),n=list.length,held=list.filter(c=>c.hold).length;
+  const mine=S.companies.filter(c=>c.run===run),out=mine.filter(c=>c.crit&&c.gateFail).length,err=mine.filter(c=>c.status==='error');
+  U.disc={busy:false,msg:n+' companies on the list'+(held?', '+held+' of them with a rule still to check':'')+'. This run read '+mine.length+' new websites: '+out+' failed a rule, '+err.length+' could not be read'+(err.length?' ('+shortErr({message:err[0].err})+')':'')+'.'};
+  save();toast('Done: '+n+' companies on the list.');render();
 }
 async function researchCands(){
   const ds=S.cands.filter(c=>c.sel).map(c=>c.domain);
@@ -1185,7 +1197,7 @@ async function researchCands(){
 function discCard(){
   const d=U.disc||{},busy=d.busy||U.running;
   const rd=S.companies.filter(c=>c.crit).length,ok=rankList().length;
-  return '<section class="card"><div class="sec">Current rubric</div><div class="log">'+GATES.map((g,i)=>'<div class="l"><span class="k">'+(i+1)+'</span><span>'+esc(g.label)+'</span></div>').join('')+'</div></section><section class="card"><div class="card-head"><div><h2>Build a new top '+LS()+' list</h2><p class="muted">Run it any day, as often as you like. Each click finds up to '+LS()+' new companies and never repeats one from an earlier list. The platform finds recently funded companies from public news, finds each official website, reads the pages and keeps the companies that pass all three rules. It then picks one contact per company (security lead, CTO, engineering lead, founder, then CEO) and fetches the email with Hunter, up to one credit per company. You do not need to give any website.</p></div><button class="btn primary" style="padding:14px 24px;font-size:16px" data-a="buildWeek" '+(busy?'disabled':'')+'>'+(busy?'Working\u2026':'Build a new top '+LS()+' list')+'</button></div>'+
+  return '<section class="card"><div class="sec">Current rubric</div><div class="log">'+GATES.map((g,i)=>'<div class="l"><span class="k">'+(i+1)+'</span><span>'+esc(g.label)+'</span></div>').join('')+'</div></section><section class="card"><div class="card-head"><div><h2>Build a new top '+LS()+' list</h2><p class="muted">Run it any day, as often as you like. Each click looks for up to '+LS()+' new companies, and keeps earlier matches on the list if there are not enough new ones. The platform finds recently funded companies from public news, finds each official website, reads the pages and keeps the companies that pass all three rules. It then picks one contact per company (security lead, CTO, engineering lead, founder, then CEO) and fetches the email with Hunter, up to one credit per company. You do not need to give any website.</p></div><button class="btn primary" style="padding:14px 24px;font-size:16px" data-a="buildWeek" '+(busy?'disabled':'')+'>'+(busy?'Working\u2026':'Build a new top '+LS()+' list')+'</button></div>'+
   '<div class="row" style="margin-top:10px"><label class="f" style="flex:0 0 auto">List size<input type="number" min="1" max="20" data-b="lsize" value="'+LS()+'" style="width:80px"></label></div>'+
   (d.msg?'<p class="hint">'+esc(d.msg)+'</p>':'')+
   (busy?'<div class="prog" style="margin-top:8px"><span style="width:'+Math.min(100,Math.round(ok/LS()*100))+'%"></span></div>':'')+
@@ -1413,7 +1425,7 @@ const A={
     const engaged=c=>['sent','replied','booked','scheduling','declined','dnc','paused','snoozed','stopped','gdraft'].includes(c.status)||S.meetings.some(m=>m.cid===c.id);
     S.companies=S.companies.filter(engaged);S.companies.forEach(c=>{c.run=-1});
     S.runs=[];S.curRun=0;S.cands=[];U.disc={busy:false,msg:'Lists reset. Companies you have emailed stay in Replies and the CRM.'};U.rank={};save();render();toast('Lists reset.')},
-  findCands(){if(!LIVE){A.mode();toast('Switched to live mode. Click the button again to start.');return}return findCandidates()},
+  findCands(){if(STATIC)return buildWeek();if(!LIVE){A.mode();toast('Switched to live mode. Click the button again to start.');return}return findCandidates()},
   researchCands(){return researchCands()},
   exp(d){U.exp[d.id]=!U.exp[d.id];render()},
   pursue(d){const c=byId(d.id);c.pursued=true;makeDraft(c);setStatus(c,'drafted','pursued at your request');render();toast('Draft written for '+c.name+'. It is in the review queue.')},
@@ -1453,7 +1465,7 @@ const A={
   testConn(d){return testConn(d.k)},
   crmAll(){if(isPaused())return;S.companies.forEach(c=>crmMark(c.id));toast('Syncing '+S.companies.filter(c=>COL[c.status]).length+' rows.')},
   async crmHeader(){if(isPaused())return;try{const p=pl(await mc(GS,'get_values',{spreadsheetId:S.sheetId,range:'A1:K1'}));const has=p&&((p.values&&p.values.length)||(Array.isArray(p)&&p.length));if(has){toast('Row 1 already has content. Left it alone.');return}await mc(GS,'update_values',{spreadsheetId:S.sheetId,range:'A1:K1',values:[CRMH]});toast('Header row written.')}catch(e){toast('Sheet: '+errMsg(e))}},
-  mode(){try{localStorage.setItem('monday-list-mode',LIVE?'demo':'live')}catch(e){}save();LIVE=!LIVE;KEY=LIVE?'monday-list-live-v1':'monday-list-v1';S=load();migrateRubric();U.sel={review:null,inbox:null};U.exp={};U.modal=null;U.conn={};U.calWeek=weekMonday(S.now);U.view='overview';if(LIVE&&!CAP.ready)initCaps();render();toast(LIVE?'Live mode. This list is separate from the demo.':'Demo mode.')},
+  mode(){if(STATIC){toast('Live mode works only on claude.ai. This copy runs on sample data.');return}try{localStorage.setItem('monday-list-mode',LIVE?'demo':'live')}catch(e){}save();LIVE=!LIVE;KEY=LIVE?'monday-list-live-v1':'monday-list-v1';S=load();migrateRubric();U.sel={review:null,inbox:null};U.exp={};U.modal=null;U.conn={};U.calWeek=weekMonday(S.now);U.view='overview';if(LIVE&&!CAP.ready)initCaps();render();toast(LIVE?'Live mode. This list is separate from the demo.':'Demo mode.')},
   dismiss(d){const c=byId(d.id);c.pending=null;log(c,'agent','You dismissed the proposed reply');render()},
   newSlots(d){const c=byId(d.id),p=c.pending;const fresh=findSlots(p.slots.length||3,c.id,p.slots);if(fresh.length){p.slots=fresh;p.body=p.body.replace(/(\u2022 .*\n?)+/,slotList(fresh)+'\n')}render()},
   accept(d){const c=byId(d.id);const t=c.sched.offered[+d.i];c.msgs.push({dir:'in',at:S.now,body:'Option '+(+d.i+1)+' works for me.'});log(c,'agent','Classified reply from '+first(c)+' as "Accepted a time"');c.lastReply={cls:'accept',conf:.93,why:'Picked one of the times offered'};book(c,t);render()},
