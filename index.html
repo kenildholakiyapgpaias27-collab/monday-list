@@ -1429,6 +1429,7 @@ const A={
   pick(d){RS.runs++;RS.n=+d.n;RS.at=(RS.runs*+d.n)%LISTED.length;U.rsel=null;rSave();render()},
   rSel(d){U.rsel=d.id;U.rconfirm=null;render()},
   rContacts(){rContacts()},
+  rOne(d){rContacts(d.id)},
   rSend(){rDeliver('send')},
   rDraftGmail(){rDeliver('draft')},
   rApprove(){const t='Subject: '+document.getElementById('rsubj').value+'\n\n'+document.getElementById('rbody').value;try{navigator.clipboard.writeText(t).then(()=>toast('Email copied.'),()=>toast('Could not copy. Select the text and copy it.'))}catch(e){toast('Could not copy. Select the text and copy it.')}rDecide('approved')},
@@ -1524,24 +1525,33 @@ const LISTED=RESEARCHED.filter(r=>DM[r[0]]);
 function rShown(){return Array.from({length:Math.min(RS.n,LISTED.length)},(_,i)=>LISTED[(RS.at+i)%LISTED.length])}
 function rContact(r){return (RS.contact||{})[r[0]]||null}
 function rNeed(){return rShown().filter(r=>!rContact(r))}
-function rWho(r){const c=rContact(r);return c?'<b>'+esc(c.name)+'</b><div class="muted sm">'+esc(c.title)+'</div><div class="sm mono">'+esc(c.email)+'</div>':esc(DM[r[0]][1])+'<div class="muted sm">listed in Hunter</div>'}
-function rGetBtn(){const n=rNeed().length;if(!n)return '';return CAP.mcp?'<button class="btn" data-a="rContacts" '+(U.rbusy?'disabled':'')+'>'+(U.rbusy?'Asking Hunter\u2026':'Get emails from Hunter (up to '+n+' credit'+(n===1?'':'s')+')')+'</button>':'<span class="hint">Emails can be fetched and sent only on the claude.ai page.</span>'}
-async function rContacts(){
-  if(U.rbusy||!CAP.mcp||isPaused())return;
-  U.rbusy=true;render();RS.contact=RS.contact||{};let got=0,why='';
-  for(const r of rNeed()){
+const APP_URL='https://claude.ai/artifact/2zBhBDFFgUFZ6KivZ8t4pg';
+/* The fetch button is always there. Where Hunter cannot be reached, it says why or links to where it can. */
+function rFind(r,cls){
+  if(STATIC)return '<a class="btn '+cls+'" href="'+APP_URL+'" target="_blank" rel="noopener">Find email on claude.ai</a>';
+  return '<button class="btn '+cls+'" data-a="rOne" data-id="'+esc(r[0])+'" '+(U.rbusy?'disabled':'')+'>'+(U.rbusy===r[0]?'Looking\u2026':'Find email with Hunter')+'</button>';
+}
+function rWho(r){const c=rContact(r);return c?'<b>'+esc(c.name)+'</b><div class="muted sm">'+esc(c.title)+'</div><div class="sm mono">'+esc(c.email)+'</div>':esc(DM[r[0]][1])+'<div class="muted sm">listed in Hunter</div>'+rFind(r,'sm')+((U.rmsg||{})[r[0]]?'<div class="sm">'+esc(U.rmsg[r[0]])+'</div>':'')}
+function rGetBtn(){const n=rNeed().length;if(!n)return '';if(STATIC)return '<span class="hint">This copy cannot reach Hunter. Use the Find email buttons to open the claude.ai page.</span>';return '<button class="btn" data-a="rContacts" '+(U.rbusy?'disabled':'')+'>'+(U.rbusy?'Asking Hunter\u2026':'Find all emails (up to '+n+' credit'+(n===1?'':'s')+')')+'</button>'}
+async function rContacts(only){
+  if(U.rbusy||isPaused())return;
+  const todo=rNeed().filter(r=>!only||r[0]===only);if(!todo.length)return;
+  U.rmsg=U.rmsg||{};RS.contact=RS.contact||{};
+  if(!CAP.mcp){todo.forEach(r=>U.rmsg[r[0]]=CAP.ready?'Hunter is not available in this view. Open this page on claude.ai and allow its connectors.':'Still connecting. Try again in a moment.');render();return}
+  let got=0;
+  for(const r of todo){
+    U.rbusy=r[0];delete U.rmsg[r[0]];render();
     try{
       const pv=pl(await mc(HU,'Preview-People',{domains:[DM[r[0]][0]],job_titles:HTITLES,limit:25}))||{};
-      const people=(((pv.data||[])[0]||{}).people||[]).filter(x=>!/field/i.test(x.position||''));
-      const hit=pickPerson(people);
-      if(!hit){why=r[0]+': no one in these roles.';continue}
+      const hit=pickPerson((((pv.data||[])[0]||{}).people||[]).filter(x=>!/field/i.test(x.position||'')));
+      if(!hit){U.rmsg[r[0]]='Hunter returned no one in these roles. Reply: '+JSON.stringify(pv).slice(0,160);continue}
       const res=pl(await mc(HU,'Reveal-Emails',{reveal_handles:[hit.reveal_handle],confirmed_credit_use:true}))||{};
       const d=(res.data||[])[0]||{};
-      if(!okEmail(d.email)){why=r[0]+': Hunter returned no email.';continue}
-      RS.contact[r[0]]={name:[d.first_name,d.last_name].filter(Boolean).join(' ')||hit.name,first:d.first_name||String(hit.name).split(' ')[0],title:d.position||hit.position,email:d.email};got++;rSave();render();
-    }catch(e){why=errMsg(e);break}
+      if(!okEmail(d.email)){U.rmsg[r[0]]='Hunter gave no email. '+String((res.nextAction&&res.nextAction.summary)||JSON.stringify(res)).slice(0,200);continue}
+      RS.contact[r[0]]={name:[d.first_name,d.last_name].filter(Boolean).join(' ')||hit.name,first:d.first_name||String(hit.name).split(' ')[0],title:d.position||hit.position,email:d.email};got++;rSave();
+    }catch(e){U.rmsg[r[0]]='Hunter lookup failed: '+errMsg(e);break}
   }
-  U.rbusy=false;rSave();render();toast(got+' contact'+(got===1?'':'s')+' found. '+why);
+  U.rbusy=false;rSave();render();toast(got?got+' email'+(got===1?'':'s')+' found.':'No email found. The reason is shown next to the company.');
 }
 async function rDeliver(kind){
   const r=LISTED.find(x=>x[0]===U.rsel),c=r&&rContact(r);
