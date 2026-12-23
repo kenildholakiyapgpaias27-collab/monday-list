@@ -1,4 +1,4 @@
-# Monday List
+# Proofline
 
 A single-page outbound agent: builds a list of SaaS companies, picks a contact, drafts the first email, handles replies and books calls.
 
