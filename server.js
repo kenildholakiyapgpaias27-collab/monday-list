@@ -14,6 +14,11 @@ const ROLES = [/chief information security|\bciso\b|chief security|head of (info
   /(vp|vice president|head|svp)( of)? engineering/i, /founder/i, /\bceo\b|chief executive/i];
 const rank = (e) => (/field/i.test(e.position || '') ? -1 : ROLES.findIndex((r) => r.test(e.position || '')));
 
+// Contacts already found in Hunter, set in Render's Environment settings so no address is in the code.
+// JSON: {"domain.com": ["First", "Last", "Title", "email", "date found"]}
+let SAVED = {};
+try { SAVED = JSON.parse(process.env.CONTACTS || '{}'); } catch { console.error('CONTACTS is not valid JSON.'); }
+
 // Answers are kept while the server runs, so repeat clicks do not call Hunter again.
 const found = new Map();
 
@@ -23,8 +28,12 @@ function send(res, code, body, type = 'application/json') {
 }
 
 async function contact(res, domain) {
-  if (!KEY) return send(res, 503, { error: 'Set HUNTER_API_KEY in Render.' });
   if (!DOMAINS.has(domain)) return send(res, 400, { error: 'That company is not on the shortlist.' });
+  if (Array.isArray(SAVED[domain])) {
+    const [first_name, last_name, position, email, found_on] = SAVED[domain];
+    return send(res, 200, { email, first_name, last_name, position, found_on });
+  }
+  if (!KEY) return send(res, 404, { error: 'No saved email for this company yet.' });
   if (found.has(domain)) return send(res, 200, found.get(domain));
   const r = await fetch(HUNTER + '/v2/domain-search?limit=10&domain=' + encodeURIComponent(domain), { headers: { 'X-API-KEY': KEY }, signal: AbortSignal.timeout(20000) });
   const j = await r.json().catch(() => ({}));
