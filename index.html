@@ -1528,15 +1528,37 @@ function rNeed(){return rShown().filter(r=>!rContact(r))}
 const APP_URL='https://claude.ai/artifact/2zBhBDFFgUFZ6KivZ8t4pg';
 /* The fetch button is always there. Where Hunter cannot be reached, it says why or links to where it can. */
 function rFind(r,cls){
+  if(STATIC&&U.api)return '<button class="btn '+cls+'" data-a="rOne" data-id="'+esc(r[0])+'" '+(U.rbusy?'disabled':'')+'>'+(U.rbusy===r[0]?'Looking\u2026':'Find email with Hunter')+'</button>';
   if(STATIC)return '<a class="btn '+cls+'" href="'+APP_URL+'" target="_blank" rel="noopener">Find email on claude.ai</a>';
   return '<button class="btn '+cls+'" data-a="rOne" data-id="'+esc(r[0])+'" '+(U.rbusy?'disabled':'')+'>'+(U.rbusy===r[0]?'Looking\u2026':'Find email with Hunter')+'</button>';
 }
 function rWho(r){const c=rContact(r);return c?'<b>'+esc(c.name)+'</b><div class="muted sm">'+esc(c.title)+'</div><div class="sm mono">'+esc(c.email)+'</div>':esc(DM[r[0]][1])+'<div class="muted sm">listed in Hunter</div>'+rFind(r,'sm')+((U.rmsg||{})[r[0]]?'<div class="sm">'+esc(U.rmsg[r[0]])+'</div>':'')}
-function rGetBtn(){const n=rNeed().length;if(!n)return '';if(STATIC)return '<span class="hint">This copy cannot reach Hunter. Use the Find email buttons to open the claude.ai page.</span>';return '<button class="btn" data-a="rContacts" '+(U.rbusy?'disabled':'')+'>'+(U.rbusy?'Asking Hunter\u2026':'Find all emails (up to '+n+' credit'+(n===1?'':'s')+')')+'</button>'}
+function rGetBtn(){const n=rNeed().length;if(!n)return '';if(STATIC&&U.api)return '';if(STATIC)return '<span class="hint">This copy cannot reach Hunter. Use the Find email buttons to open the claude.ai page.</span>';return '<button class="btn" data-a="rContacts" '+(U.rbusy?'disabled':'')+'>'+(U.rbusy?'Asking Hunter\u2026':'Find all emails (up to '+n+' credit'+(n===1?'':'s')+')')+'</button>'}
+/* On the Render web service the server holds the Hunter key. The passcode is kept for this tab only. */
+async function rServer(r){
+  let pass='';try{pass=sessionStorage.getItem('monday-list-pass')||''}catch(e){}
+  if(!pass)pass=window.prompt('Passcode for this site')||'';
+  if(!pass)return;
+  U.rbusy=r[0];delete U.rmsg[r[0]];render();
+  try{
+    const res=await fetch('/api/contact?domain='+encodeURIComponent(DM[r[0]][0]),{headers:{'x-passcode':pass}});
+    const d=await res.json();
+    if(res.ok&&okEmail(d.email)){
+      RS.contact[r[0]]={name:[d.first_name,d.last_name].filter(Boolean).join(' ')||d.email,first:d.first_name||'there',title:d.position,email:d.email};rSave();
+      try{sessionStorage.setItem('monday-list-pass',pass)}catch(e){}
+    }else{
+      U.rmsg[r[0]]=d.error||'No email found.';
+      if(res.status===401)try{sessionStorage.removeItem('monday-list-pass')}catch(e){}
+    }
+  }catch(e){U.rmsg[r[0]]='Could not reach the server. It may be waking up, so try again in a minute.'}
+  U.rbusy=false;render();
+}
+if(STATIC)fetch('/api/health').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.hunter){U.api=true;render()}}).catch(()=>{});
 async function rContacts(only){
   if(U.rbusy||isPaused())return;
   const todo=rNeed().filter(r=>!only||r[0]===only);if(!todo.length)return;
   U.rmsg=U.rmsg||{};RS.contact=RS.contact||{};
+  if(STATIC&&U.api)return rServer(todo[0]);
   if(!CAP.mcp){todo.forEach(r=>U.rmsg[r[0]]=CAP.ready?'Hunter is not available in this view. Open this page on claude.ai and allow its connectors.':'Still connecting. Try again in a moment.');render();return}
   let got=0;
   for(const r of todo){
