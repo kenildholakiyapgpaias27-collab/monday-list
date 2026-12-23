@@ -1426,7 +1426,9 @@ const A={
     const engaged=c=>['sent','replied','booked','scheduling','declined','dnc','paused','snoozed','stopped','gdraft'].includes(c.status)||S.meetings.some(m=>m.cid===c.id);
     S.companies=S.companies.filter(engaged);S.companies.forEach(c=>{c.run=-1});
     S.runs=[];S.curRun=0;S.cands=[];U.disc={busy:false,msg:'Lists reset. Companies you have emailed stay in Replies and the CRM.'};U.rank={};save();render();toast('Lists reset.')},
-  pick(d){RS.runs++;RS.n=+d.n;RS.at=(RS.runs*+d.n)%LISTED.length;U.rsel=null;rSave();render()},
+  pick(d){RS.runs++;RS.n=+d.n;RS.at=(RS.runs*+d.n)%LISTED.length;U.rsel=null;rSave();render();
+    /* The agent also fetches the emails it does not have yet. */
+    if(!STATIC||U.api)rContacts()},
   rSel(d){U.rsel=d.id;U.rconfirm=null;render()},
   rContacts(){rContacts()},
   rOne(d){rContacts(d.id)},
@@ -1513,6 +1515,7 @@ const RESEARCHED=[
 function researchedCard(){
   const rows=rShown(),n=rows.length;
   return '<section class="card"><div class="card-head"><div><h2>Companies that fit Sprinto</h2><p class="muted">Real SaaS companies, Series A to C, likely to need SOC 2, ISO 27001 or GDPR. Researched from funding news on 23 December 2026. Only companies where Hunter lists a decision maker are shown ('+LISTED.length+' of '+RESEARCHED.length+').</p></div></div><div class="row"><button class="btn primary" data-a="pick" data-n="5">Run agent: show 5</button><button class="btn primary" data-a="pick" data-n="10">Run agent: show all '+LISTED.length+'</button>'+rGetBtn()+''+(STATIC?'<a class="btn" href="hubspot-companies.csv" download>Download HubSpot file</a>':'')+'</div>'+
+  (!STATIC||U.api?'<p class="hint">Running the agent also asks Hunter for each shown decision maker\u2019s email: up to 1 credit for each one not already saved in this browser.</p>':'')+
   (n?'<div class="tbl" style="margin-top:12px"><table><thead><tr><th>Company</th><th>Funding</th><th>What they do</th><th>Why Sprinto fits (our view)</th><th>Who to contact</th><th>Source</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><b>'+esc(r[0])+'</b></td><td>'+esc(r[1])+'<div class="muted sm">'+esc(r[2])+'</div></td><td>'+esc(r[3])+'</td><td>'+esc(r[4])+'</td><td>'+rWho(r)+'</td><td><a href="'+r[5]+'" target="_blank" rel="noopener">Article</a></td></tr>').join('')+'</tbody></table></div>':'')+'</section>';
 }
 /* Review emails follow the companies shown on the list. Edits and decisions stay in this browser. */
@@ -1538,7 +1541,8 @@ function rGetBtn(){const n=rNeed().length;if(!n)return '';if(STATIC&&U.api)retur
 async function rServer(r){
   let pass='';try{pass=sessionStorage.getItem('monday-list-pass')||''}catch(e){}
   if(!pass)pass=window.prompt('Passcode for this site')||'';
-  if(!pass)return;
+  if(!pass)return false;
+  let go=true;
   U.rbusy=r[0];delete U.rmsg[r[0]];render();
   try{
     const res=await fetch('/api/contact?domain='+encodeURIComponent(DM[r[0]][0]),{headers:{'x-passcode':pass}});
@@ -1548,17 +1552,18 @@ async function rServer(r){
       try{sessionStorage.setItem('monday-list-pass',pass)}catch(e){}
     }else{
       U.rmsg[r[0]]=d.error||'No email found.';
+      go=res.status===404;
       if(res.status===401)try{sessionStorage.removeItem('monday-list-pass')}catch(e){}
     }
-  }catch(e){U.rmsg[r[0]]='Could not reach the server. It may be waking up, so try again in a minute.'}
-  U.rbusy=false;render();
+  }catch(e){U.rmsg[r[0]]='Could not reach the server. It may be waking up, so try again in a minute.';go=false}
+  U.rbusy=false;render();return go;
 }
 if(STATIC)fetch('/api/health').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.hunter){U.api=true;render()}}).catch(()=>{});
 async function rContacts(only){
   if(U.rbusy||isPaused())return;
   const todo=rNeed().filter(r=>!only||r[0]===only);if(!todo.length)return;
   U.rmsg=U.rmsg||{};RS.contact=RS.contact||{};
-  if(STATIC&&U.api)return rServer(todo[0]);
+  if(STATIC&&U.api){for(const r of todo)if(!await rServer(r))break;return}
   if(!CAP.mcp){todo.forEach(r=>U.rmsg[r[0]]=CAP.ready?'Hunter is not available in this view. Open this page on claude.ai and allow its connectors.':'Still connecting. Try again in a moment.');render();return}
   let got=0;
   for(const r of todo){
