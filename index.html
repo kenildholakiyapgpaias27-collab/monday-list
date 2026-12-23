@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Monday List</title>
+<title>Proofline</title>
 <meta name="claude:search" content="An outbound sales agent workspace for a growth lead, with a demo mode and a live mode that uses Claude, Gmail, Google Calendar and Google Sheets. Paste a list of company websites, see which fit a written checklist, review and edit drafted first emails, handle replies, book 30 minute calls on a calendar and track a CRM board. It learns style rules from the edits you make. Research, email, calendar and CRM are simulated in this version.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -192,12 +192,22 @@ tr.exp td{background:var(--field)}
   .main-wrap{height:auto;flex:1;min-height:0}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Proofline look */
+:root{--accent:#4338ca;--accent-ink:#ffffff;--accent-soft:#e8e7fb;--rail:#131633;--rail-muted:#9aa0c8;--bg:#f5f6fb}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--accent:#8b87f5;--accent-ink:#0f1022;--accent-soft:#24244a;--rail:#0c0e22;--bg:#0f1114}}
+:root[data-theme="dark"]{--accent:#8b87f5;--accent-ink:#0f1022;--accent-soft:#24244a;--rail:#0c0e22;--bg:#0f1114}
+.logo{background:linear-gradient(135deg,#6366f1,#14b8a6);color:#fff;border-radius:10px}
+.card{border-radius:16px;box-shadow:0 1px 2px rgba(20,23,60,.06),0 8px 24px -18px rgba(20,23,60,.35)}
+.btn{border-radius:999px;padding:7px 15px}
+.btn.sm{padding:4px 11px}
+.tbl tbody tr:hover{background:var(--accent-soft)}
 </style>
 </head>
 <body>
 <div class="app">
   <aside class="side">
-    <div class="brand"><div class="logo">M</div><div><b>Monday List</b><span>Outbound agent</span></div></div>
+    <div class="brand"><div class="logo">P</div><div><b>Proofline</b><span>Compliance outreach</span></div></div>
     <nav id="nav" aria-label="Stages"></nav>
     <div class="side-foot" id="sidefoot"></div>
   </aside>
@@ -666,14 +676,14 @@ function msgHtml(m,c){
 function badge(n){return n>0?'<span class="badge">'+n+'</span>':''}
 
 /* ---------- views ---------- */
-const TITLES_V={overview:'Overview',list:'1. Top 10 list',review:'2. Review emails',inbox:'3. Replies',calendar:'4. Calendar',crm:'5. CRM',playbook:'6. Playbook'};
+const TITLES_V={overview:'Overview',list:'1. Companies',review:'2. Review emails',inbox:'3. Replies',calendar:'4. Calendar',crm:'5. CRM',playbook:'6. Playbook'};
 function counts(){
   const C=S.companies;
   return{gd:C.filter(c=>c.status==='gdraft').length,drafts:LIVE&&C.some(c=>c.status==='drafted')?C.filter(c=>c.status==='drafted').length:rQueue().length,fit:C.filter(c=>c.status==='fit-review').length,pend:C.filter(c=>c.pending).length,due:dueItems().length,booked:S.meetings.filter(m=>m.start>=S.now).length};
 }
 function navHtml(){
   const k=counts();
-  const it=[['overview','\u2302','Overview',''],['list','1','Top 10 list',badge(k.fit)],['review','2','Review emails',badge(k.drafts)],['inbox','3','Replies',badge(k.pend+k.due+k.gd)],['calendar','4','Calendar',badge(k.booked)],['crm','5','CRM',''],['playbook','6','Playbook','']];
+  const it=[['overview','\u2302','Overview',''],['list','1','Companies',badge(k.fit)],['review','2','Review emails',badge(k.drafts)],['inbox','3','Replies',badge(k.pend+k.due+k.gd)],['calendar','4','Calendar',badge(k.booked)],['crm','5','CRM',''],['playbook','6','Playbook','']];
   return it.map(([v,n,l,b],i)=>(i===1?'<div class="nav-sep"></div>':'')+'<button data-a="nav" data-v="'+v+'" '+(U.view===v?'aria-current="page"':'')+'><span class="n">'+n+'</span>'+l+b+'</button>').join('');
 }
 function clockHtml(){return LIVE?(S.paused?'<span class="pill bad">Paused</span>':'<span class="pill good">Live</span>')+'<button class="btn sm '+(S.paused?'primary':'')+'" data-a="pause">'+(S.paused?'Resume agent':'Pause agent')+'</button><span class="t">'+esc(fmtNow(S.now))+'</span>':'<span class="pill">Demo</span><span class="t">'+esc(fmtNow(S.now))+'</span><button class="btn sm" data-a="adv" data-n="1">+1 day</button><button class="btn sm" data-a="adv" data-n="3">+3 days</button><button class="btn sm" data-a="adv" data-n="7">+1 week</button>'}
@@ -694,7 +704,7 @@ function viewOverview(){
   if(up)next.push(['Next call: '+byId(up.cid).name+' on '+fmtDate(up.start)+' at '+fmtTime(up.start)+' IST.','calendar','Calendar']);
   if(C.length&&!next.length)next.push(['Nothing waiting. Advance the clock or simulate a reply to see the next steps.','inbox','Replies']);
   return '<div class="wrap">'+
-  '<div class="banner"><b>How this works.</b> The Top 10 list shows companies that fit Sprinto. In live mode it also finds the right person, drafts the email and waits for you. After you send, it sorts the replies, offers call times and books them. Your edits turn into style rules. '+(LIVE?'You are in live mode: research, drafts, replies, calendar and the CRM sheet use your connected accounts.':''+(STATIC?'Live mode, with real companies and email, works only on claude.ai.':'Switch to live mode in the Playbook to connect your accounts.')+'')+'</div>'+
+  '<div class="banner"><b>How this works.</b> The Companies page shows companies that fit Sprinto. In live mode it also finds the right person, drafts the email and waits for you. After you send, it sorts the replies, offers call times and books them. Your edits turn into style rules. '+(LIVE?'You are in live mode: research, drafts, replies, calendar and the CRM sheet use your connected accounts.':''+(STATIC?'Live mode, with real companies and email, works only on claude.ai.':'Switch to live mode in the Playbook to connect your accounts.')+'')+'</div>'+
   '<div class="tiles">'+[[analyzed,'companies read'],[C.filter(c=>c.verdict==='yes').length,'good fits'],[sent,'emails approved and sent'],[rep,'replies received'],[S.meetings.length,'calls booked'],[hrs.toFixed(1)+' h','research and drafting saved']].map(t=>'<div class="tile"><b>'+t[0]+'</b><span>'+t[1]+'</span></div>').join('')+'</div>'+
   '<div class="flow">'+[['1. Qualify','Reads each site against a written checklist.'],['2. Draft','Finds the person, writes a one-off email. You approve.'],['3. Replies','Sorts every reply and proposes the answer.'],['4. Calendar','Offers 30 min slots, books and invites.'],['5. CRM','Keeps every status current.'],['6. Learn','Your edits become rules for the next draft.']].map(f=>'<div><b>'+f[0]+'</b>'+f[1]+'</div>').join('')+'</div>'+
   '<div class="grid2"><section class="card"><div class="card-head"><h2>Next up</h2></div><div class="next">'+next.map(n=>'<div class="it"><span>'+esc(n[0])+'</span><button class="btn sm primary" data-a="nav" data-v="'+n[1]+'">'+esc(n[2])+'</button></div>').join('')+'</div></section>'+
@@ -787,7 +797,7 @@ function viewList(){
 function viewReview(){
   if(!LIVE||!S.companies.some(c=>c.status==='drafted'))return researchedReview();
   const q=S.companies.filter(c=>c.status==='drafted');
-  if(!q.length)return '<div class="wrap"><section class="card empty">No drafts waiting. '+(S.companies.length?'Everything has been sent or skipped.':'Run the agent on a list first.')+'<br><br><button class="btn primary" data-a="nav" data-v="list">Go to the Monday list</button></section></div>';
+  if(!q.length)return '<div class="wrap"><section class="card empty">No drafts waiting. '+(S.companies.length?'Everything has been sent or skipped.':'Run the agent on a list first.')+'<br><br><button class="btn primary" data-a="nav" data-v="list">Go to the company list</button></section></div>';
   if(!q.find(c=>c.id===U.sel.review))U.sel.review=q[0].id;
   const c=byId(U.sel.review),d=c.draft,fl=d.flags;
   const rulesOn=S.rules.filter(r=>r.on&&r.key);
@@ -1316,7 +1326,7 @@ function bookCard(c){
 }
 async function liveInvite(c,m){
   try{
-    await mc(GC,'create_event',{summary:m.title,startTime:iso(m.start),endTime:iso(m.end),timeZone:'Asia/Kolkata',attendees:[{email:c.persona.email,displayName:c.persona.name}],addGoogleMeetUrl:true,description:'Intro call with '+c.persona.name+' ('+c.persona.title+') at '+c.name+'. Booked with Monday List.',notificationLevel:'ALL'});
+    await mc(GC,'create_event',{summary:m.title,startTime:iso(m.start),endTime:iso(m.end),timeZone:'Asia/Kolkata',attendees:[{email:c.persona.email,displayName:c.persona.name}],addGoogleMeetUrl:true,description:'Intro call with '+c.persona.name+' ('+c.persona.title+') at '+c.name+'. Booked with Proofline.',notificationLevel:'ALL'});
     m.invite=true;m.err='';log(c,'cal','Calendar: created "'+m.title+'" on '+fmtSlot(m.start)+' IST');log(c,'mail','Calendar invite sent to '+c.persona.email);
     c.msgs.push({dir:'out',kind:'invite',at:S.now,subject:'Calendar invite',body:'Invite sent for '+fmtDate(m.start)+', '+fmtTime(m.start)+'\u2013'+fmtTime(m.end)+' IST.'});
     toast('Calendar invite sent to '+first(c)+'.');
@@ -1428,7 +1438,7 @@ const A={
     S.runs=[];S.curRun=0;S.cands=[];U.disc={busy:false,msg:'Lists reset. Companies you have emailed stay in Replies and the CRM.'};U.rank={};save();render();toast('Lists reset.')},
   pick(d){RS.runs++;RS.n=+d.n;RS.at=(RS.runs*+d.n)%LISTED.length;U.rsel=null;rSave();render();
     /* The agent also fetches the emails it does not have yet. */
-    if(!STATIC||U.api)rContacts()},
+    if((!STATIC||U.api)&&rShown().length<=10)rContacts()},
   rSel(d){U.rsel=d.id;U.rconfirm=null;render()},
   rContacts(){rContacts()},
   rOne(d){rContacts(d.id)},
@@ -1510,12 +1520,26 @@ const RESEARCHED=[
  ['Elyos AI','Series A','$13M, Jan 2026','AI agents that answer calls and book jobs for trade businesses','Records end customers\' calls and details: GDPR and SOC 2.','https://blackbird.vc/blog/investment-notes-elyos'],
  ['Ringg AI','Series A','$10M extension, Aug 2026','Voice AI agents for customer conversations (India)','Processes customer conversations at volume: SOC 2, ISO 27001 and GDPR.','https://entrackr.com/news/voice-ai-startup-ringg-raises-10-mn-led-by-peak-xv-12435121'],
  ['Higharc','Series C','$95M, Jun 2026','AI software platform for homebuilders','Holds builders\' design and sales data, a common trigger for SOC 2.','https://www.insightpartners.com/ideas/higharc-raises-95m-series-c-to-scale-ai-for-homebuilding/'],
- ['MIND','Series B','$72M, Sep 2026','Data loss prevention software for enterprises','Security vendor selling to enterprises; its own SOC 2 and ISO 27001 matter to buyers.','https://www.securityweek.com/mind-secures-72-million-for-ai-powered-dlp/']
+ ['MIND','Series B','$72M, Sep 2026','Data loss prevention software for enterprises','Security vendor selling to enterprises; its own SOC 2 and ISO 27001 matter to buyers.','https://www.securityweek.com/mind-secures-72-million-for-ai-powered-dlp/'],
+["Petual","Series A","$25M, Dec 2026","AI agents that test controls for internal audit and SOX teams","Sells to audit teams at large companies: SOC 2 and ISO 27001.","https://www.citybiz.co/?p=940156"],
+["Hercules","Series A","$41M, Dec 2026","an AI builder for custom business software","Likely asked for SOC 2 and ISO 27001 by business buyers.","https://pulse2.com/hercules-raises-41-million-series-a-to-let-businesses-build-custom-software/"],
+["REMATIQ","Series A","$23M, Dec 2026","AI software for regulatory and quality work at medical device firms","Handles health data for business customers: SOC 2, ISO 27001, and GDPR where EU users are involved.","https://hitconsultant.net/2026/12/10/rematiq-raises-23m-series-a-ai-product-compliance-life-sciences/"],
+["Formal","Series A","$35M, Dec 2026","access control for AI agents and people reaching company data","Likely asked for SOC 2 and ISO 27001 by business buyers.","https://siliconangle.com/2026/12/08/formal-raises-35m-to-enforce-least-privilege-security-for-ai-agents-at-the-network-layer/"],
+["Arva AI","Series A","$20M, Nov 2026","AI agents for bank compliance teams","Sells to banks and finance teams, where buyers ask for SOC 2, ISO 27001 and GDPR.","https://www.fintechfutures.com/venture-capital-funding/arva-ai-20m-series-a-funding-round"],
+["StepSecurity","Series A","$20M, Nov 2026","software supply chain security for build pipelines","Likely asked for SOC 2 and ISO 27001 by business buyers.","https://securityweek.com/stepsecurity-secures-20-million-to-expand-supply-chain-protection"],
+["Ivo","Series B","$55M, Jan 2026","AI contract review for legal teams","Handles customers’ contracts: SOC 2, ISO 27001 and GDPR.","https://siliconangle.com/2026/01/20/ivo-ai-raises-55m-scale-contract-intelligence-legal-teams/"],
+["Ema","Series B","$77M, Sep 2026","AI agents that handle HR, IT and finance work for large companies","Likely asked for SOC 2 and ISO 27001 by business buyers.","https://techcrunch.com/2026/09/23/ema-raises-77m-as-ai-starts-eating-into-enterprise-software-and-services/"],
+["RapidCanvas","Series B","$29M, Oct 2026","custom AI applications for enterprises","Likely asked for SOC 2 and ISO 27001 by business buyers.","https://siliconangle.com/2026/10/16/rapidcanvas-raises-29m-to-develop-custom-ai-applications-for-enterprises/"],
+["Assort Health","Series C","$120M, Jun 2026","AI agents for patient phone calls and scheduling","Handles health data for business customers: SOC 2, ISO 27001, and GDPR where EU users are involved.","https://hitconsultant.net/2026/06/24/assort-health-raises-120-million-series-c-menlo/"],
+["Reco","Series B","$30M, Feb 2026","security for the SaaS and AI apps companies use","Likely asked for SOC 2 and ISO 27001 by business buyers.","https://www.reco.ai/blog/reco-raises-30m-b-round-for-a-total-of-85m-to-meet-rapidly-growing-demand-for-saas-ai-security-among-enterprises"],
+["Clueso","Series A","$10M, Oct 2026","an AI tool for making product videos and documentation","Likely asked for SOC 2 and ISO 27001 by business buyers.","https://inc42.com/buzz/clueso-bags-10-mn-to-automate-enterprise-video-creation-with-ai-agents/"],
+["Greptile","Series B","$50M, Oct 2026","AI code review that reads a whole code repository","Reads customers’ source code: SOC 2 and ISO 27001.","https://www.greptile.com/blog/series-b"],
+["Aerchain","Series A","$13M, Mar 2026","an AI platform for enterprise procurement","Sells to large enterprises: SOC 2, ISO 27001 and GDPR.","https://entrackr.com/news/enterprise-procurement-platform-aerchain-secures-13-mn-in-series-a-round-11225084"]
 ];
 function researchedCard(){
   const rows=rShown(),n=rows.length;
-  return '<section class="card"><div class="card-head"><div><h2>Companies that fit Sprinto</h2><p class="muted">Real SaaS companies, Series A to C, likely to need SOC 2, ISO 27001 or GDPR. Researched from funding news on 23 December 2026. Only companies where Hunter lists a decision maker are shown ('+LISTED.length+' of '+RESEARCHED.length+').</p></div></div><div class="row"><button class="btn primary" data-a="pick" data-n="5">Run agent: show 5</button><button class="btn primary" data-a="pick" data-n="10">Run agent: show all '+LISTED.length+'</button>'+rGetBtn()+''+(STATIC?'<a class="btn" href="hubspot-companies.csv" download>Download HubSpot file</a>':'')+'</div>'+
-  (!STATIC||U.api?'<p class="hint">Running the agent also asks Hunter for each shown decision maker\u2019s email: up to 1 credit for each one not already saved in this browser.</p>':'')+
+  return '<section class="card"><div class="card-head"><div><h2>Companies that fit Sprinto</h2><p class="muted">Real SaaS companies, Series A to C, likely to need SOC 2, ISO 27001 or GDPR. Researched from funding news on 23 December 2026. Only companies where Hunter lists a decision maker are shown ('+LISTED.length+' of '+RESEARCHED.length+').</p></div></div><div class="row"><button class="btn primary" data-a="pick" data-n="10">Run agent: show 10</button><button class="btn primary" data-a="pick" data-n="100">Show all '+LISTED.length+'</button>'+rGetBtn()+''+(STATIC?'<a class="btn" href="hubspot-companies.csv" download>Download HubSpot file</a>':'')+'</div>'+
+  (!STATIC||U.api?'<p class="hint">\u201cShow 10\u201d also asks Hunter for those decision makers\u2019 emails: up to 1 credit for each one not already saved in this browser. \u201cShow all\u201d spends nothing until you click a find button.</p>':'')+
   (n?'<div class="tbl" style="margin-top:12px"><table><thead><tr><th>Company</th><th>Funding</th><th>What they do</th><th>Why Sprinto fits (our view)</th><th>Who to contact</th><th>Source</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><b>'+esc(r[0])+'</b></td><td>'+esc(r[1])+'<div class="muted sm">'+esc(r[2])+'</div></td><td>'+esc(r[3])+'</td><td>'+esc(r[4])+'</td><td>'+rWho(r)+'</td><td><a href="'+r[5]+'" target="_blank" rel="noopener">Article</a></td></tr>').join('')+'</tbody></table></div>':'')+'</section>';
 }
 /* Review emails follow the companies shown on the list. Edits and decisions stay in this browser. */
@@ -1523,7 +1547,7 @@ const RKEY='monday-list-researched';
 let RS={n:10,at:0,runs:0,edit:{},done:{}};try{Object.assign(RS,JSON.parse(localStorage.getItem(RKEY))||{})}catch(e){}
 function rSave(){try{localStorage.setItem(RKEY,JSON.stringify(RS))}catch(e){}}
 /* Only companies where Hunter listed a decision maker (free preview, 23 Dec 2026): [website, role]. */
-const DM={'Gradial':['gradial.com','CTO'],'Sandstone':['sandstone.com','Co-Founder'],'HappyRobot':['happyrobot.ai','Co-Founder'],'Knight FinTech':['knightfintech.com','VP Engineering'],'Elyos AI':['elyos.ai','Co-CEO'],'Higharc':['higharc.com','VP Engineering'],'MIND':['mind.io','Co-Founder']};
+const DM={'Gradial':['gradial.com','CTO'],'Sandstone':['sandstone.com','Co-Founder'],'HappyRobot':['happyrobot.ai','Co-Founder'],'Knight FinTech':['knightfintech.com','VP Engineering'],'Elyos AI':['elyos.ai','Co-CEO'],'Higharc':['higharc.com','VP Engineering'],'MIND':['mind.io','Co-Founder'],"Petual":["petual.ai","Founder"],"Hercules":["hercules.app","CTO"],"REMATIQ":["rematiq.com","CEO"],"Formal":["joinformal.com","CISO"],"Arva AI":["arva.ai","Founder"],"StepSecurity":["stepsecurity.io","CTO"],"Ivo":["ivo.ai","Co-Founder and CTO"],"Ema":["ema.co","CEO"],"RapidCanvas":["rapidcanvas.ai","CEO"],"Assort Health":["assorthealth.com","VP Engineering"],"Reco":["reco.ai","CISO"],"Clueso":["clueso.io","CTO"],"Greptile":["greptile.com","CTO"],"Aerchain":["aerchain.io","Co-Founder and CTO"],"Agave":["agavehealth.com","CEO"]};
 const LISTED=RESEARCHED.filter(r=>DM[r[0]]);
 function rShown(){return Array.from({length:Math.min(RS.n,LISTED.length)},(_,i)=>LISTED[(RS.at+i)%LISTED.length])}
 function rContact(r){return (RS.contact||{})[r[0]]||null}
