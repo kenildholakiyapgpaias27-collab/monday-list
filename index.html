@@ -1537,23 +1537,17 @@ function rFind(r,cls){
 }
 function rWho(r){const c=rContact(r);return c?'<b>'+esc(c.name)+'</b><div class="muted sm">'+esc(c.title)+'</div><div class="sm mono">'+esc(c.email)+'</div>':esc(DM[r[0]][1])+'<div class="muted sm">listed in Hunter</div>'+rFind(r,'sm')+((U.rmsg||{})[r[0]]?'<div class="sm">'+esc(U.rmsg[r[0]])+'</div>':'')}
 function rGetBtn(){const n=rNeed().length;if(!n)return '';if(STATIC&&U.api)return '';if(STATIC)return '<span class="hint">This copy cannot reach Hunter. Use the Find email buttons to open the claude.ai page.</span>';return '<button class="btn" data-a="rContacts" '+(U.rbusy?'disabled':'')+'>'+(U.rbusy?'Asking Hunter\u2026':'Find all emails (up to '+n+' credit'+(n===1?'':'s')+')')+'</button>'}
-/* On the Render web service the server holds the Hunter key. The passcode is kept for this tab only. */
+/* On the Render web service the server holds the Hunter key. */
 async function rServer(r){
-  let pass='';try{pass=sessionStorage.getItem('monday-list-pass')||''}catch(e){}
-  if(!pass)pass=window.prompt('Passcode for this site')||'';
-  if(!pass)return false;
   let go=true;
   U.rbusy=r[0];delete U.rmsg[r[0]];render();
   try{
-    const res=await fetch('/api/contact?domain='+encodeURIComponent(DM[r[0]][0]),{headers:{'x-passcode':pass}});
+    const res=await fetch('/api/contact?domain='+encodeURIComponent(DM[r[0]][0]));
     const d=await res.json();
     if(res.ok&&okEmail(d.email)){
       RS.contact[r[0]]={name:[d.first_name,d.last_name].filter(Boolean).join(' ')||d.email,first:d.first_name||'there',title:d.position,email:d.email};rSave();
-      try{sessionStorage.setItem('monday-list-pass',pass)}catch(e){}
     }else{
-      U.rmsg[r[0]]=d.error||'No email found.';
-      go=res.status===404;
-      if(res.status===401)try{sessionStorage.removeItem('monday-list-pass')}catch(e){}
+      U.rmsg[r[0]]=d.error||'No email found.';go=res.status===404;
     }
   }catch(e){U.rmsg[r[0]]='Could not reach the server. It may be waking up, so try again in a minute.';go=false}
   U.rbusy=false;render();return go;
