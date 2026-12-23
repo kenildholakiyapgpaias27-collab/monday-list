@@ -669,7 +669,7 @@ function badge(n){return n>0?'<span class="badge">'+n+'</span>':''}
 const TITLES_V={overview:'Overview',list:'1. Top 10 list',review:'2. Review emails',inbox:'3. Replies',calendar:'4. Calendar',crm:'5. CRM',playbook:'6. Playbook'};
 function counts(){
   const C=S.companies;
-  return{gd:C.filter(c=>c.status==='gdraft').length,drafts:LIVE?C.filter(c=>c.status==='drafted').length:rQueue().length,fit:C.filter(c=>c.status==='fit-review').length,pend:C.filter(c=>c.pending).length,due:dueItems().length,booked:S.meetings.filter(m=>m.start>=S.now).length};
+  return{gd:C.filter(c=>c.status==='gdraft').length,drafts:LIVE&&C.some(c=>c.status==='drafted')?C.filter(c=>c.status==='drafted').length:rQueue().length,fit:C.filter(c=>c.status==='fit-review').length,pend:C.filter(c=>c.pending).length,due:dueItems().length,booked:S.meetings.filter(m=>m.start>=S.now).length};
 }
 function navHtml(){
   const k=counts();
@@ -785,7 +785,7 @@ function viewList(){
 }
 
 function viewReview(){
-  if(!LIVE)return researchedReview();
+  if(!LIVE||!S.companies.some(c=>c.status==='drafted'))return researchedReview();
   const q=S.companies.filter(c=>c.status==='drafted');
   if(!q.length)return '<div class="wrap"><section class="card empty">No drafts waiting. '+(S.companies.length?'Everything has been sent or skipped.':'Run the agent on a list first.')+'<br><br><button class="btn primary" data-a="nav" data-v="list">Go to the Monday list</button></section></div>';
   if(!q.find(c=>c.id===U.sel.review))U.sel.review=q[0].id;
@@ -1426,8 +1426,11 @@ const A={
     const engaged=c=>['sent','replied','booked','scheduling','declined','dnc','paused','snoozed','stopped','gdraft'].includes(c.status)||S.meetings.some(m=>m.cid===c.id);
     S.companies=S.companies.filter(engaged);S.companies.forEach(c=>{c.run=-1});
     S.runs=[];S.curRun=0;S.cands=[];U.disc={busy:false,msg:'Lists reset. Companies you have emailed stay in Replies and the CRM.'};U.rank={};save();render();toast('Lists reset.')},
-  pick(d){RS.runs++;RS.n=+d.n;RS.at=(RS.runs*+d.n)%RESEARCHED.length;U.rsel=null;rSave();render()},
-  rSel(d){U.rsel=d.id;render()},
+  pick(d){RS.runs++;RS.n=+d.n;RS.at=(RS.runs*+d.n)%LISTED.length;U.rsel=null;rSave();render()},
+  rSel(d){U.rsel=d.id;U.rconfirm=null;render()},
+  rContacts(){rContacts()},
+  rSend(){rDeliver('send')},
+  rDraftGmail(){rDeliver('draft')},
   rApprove(){const t='Subject: '+document.getElementById('rsubj').value+'\n\n'+document.getElementById('rbody').value;try{navigator.clipboard.writeText(t).then(()=>toast('Email copied.'),()=>toast('Could not copy. Select the text and copy it.'))}catch(e){toast('Could not copy. Select the text and copy it.')}rDecide('approved')},
   rSkip(){rDecide('skipped')},
   rRegen(){delete RS.edit[U.rsel];rSave();render()},
@@ -1507,21 +1510,59 @@ const RESEARCHED=[
  ['MIND','Series B','$72M, Sep 2026','Data loss prevention software for enterprises','Security vendor selling to enterprises; its own SOC 2 and ISO 27001 matter to buyers.','https://www.securityweek.com/mind-secures-72-million-for-ai-powered-dlp/']
 ];
 function researchedCard(){
-  const n=RS.n,start=RS.at;
-  const rows=Array.from({length:n},(_,i)=>RESEARCHED[(start+i)%RESEARCHED.length]);
-  return '<section class="card"><div class="card-head"><div><h2>Companies that fit Sprinto</h2><p class="muted">Real SaaS companies, Series A to C, likely to need SOC 2, ISO 27001 or GDPR. Researched from funding news on 23 December 2026. Contact names and emails are not looked up here.</p></div></div><div class="row"><button class="btn primary" data-a="pick" data-n="5">Run agent: show 5</button><button class="btn primary" data-a="pick" data-n="10">Run agent: show 10</button>'+(STATIC?'<a class="btn" href="hubspot-companies.csv" download>Download HubSpot file</a>':'')+'</div>'+
-  (n?'<div class="tbl" style="margin-top:12px"><table><thead><tr><th>Company</th><th>Funding</th><th>What they do</th><th>Why Sprinto fits (our view)</th><th>Who to contact</th><th>Source</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><b>'+esc(r[0])+'</b></td><td>'+esc(r[1])+'<div class="muted sm">'+esc(r[2])+'</div></td><td>'+esc(r[3])+'</td><td>'+esc(r[4])+'</td><td>Security lead, else CTO</td><td><a href="'+r[5]+'" target="_blank" rel="noopener">Article</a></td></tr>').join('')+'</tbody></table></div>':'')+'</section>';
+  const rows=rShown(),n=rows.length;
+  return '<section class="card"><div class="card-head"><div><h2>Companies that fit Sprinto</h2><p class="muted">Real SaaS companies, Series A to C, likely to need SOC 2, ISO 27001 or GDPR. Researched from funding news on 23 December 2026. Only companies where Hunter lists a decision maker are shown ('+LISTED.length+' of '+RESEARCHED.length+').</p></div></div><div class="row"><button class="btn primary" data-a="pick" data-n="5">Run agent: show 5</button><button class="btn primary" data-a="pick" data-n="10">Run agent: show all '+LISTED.length+'</button>'+rGetBtn()+''+(STATIC?'<a class="btn" href="hubspot-companies.csv" download>Download HubSpot file</a>':'')+'</div>'+
+  (n?'<div class="tbl" style="margin-top:12px"><table><thead><tr><th>Company</th><th>Funding</th><th>What they do</th><th>Why Sprinto fits (our view)</th><th>Who to contact</th><th>Source</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><b>'+esc(r[0])+'</b></td><td>'+esc(r[1])+'<div class="muted sm">'+esc(r[2])+'</div></td><td>'+esc(r[3])+'</td><td>'+esc(r[4])+'</td><td>'+rWho(r)+'</td><td><a href="'+r[5]+'" target="_blank" rel="noopener">Article</a></td></tr>').join('')+'</tbody></table></div>':'')+'</section>';
 }
 /* Review emails follow the companies shown on the list. Edits and decisions stay in this browser. */
 const RKEY='monday-list-researched';
 let RS={n:10,at:0,runs:0,edit:{},done:{}};try{Object.assign(RS,JSON.parse(localStorage.getItem(RKEY))||{})}catch(e){}
 function rSave(){try{localStorage.setItem(RKEY,JSON.stringify(RS))}catch(e){}}
-function rShown(){return Array.from({length:RS.n},(_,i)=>RESEARCHED[(RS.at+i)%RESEARCHED.length])}
+/* Only companies where Hunter listed a decision maker (free preview, 23 Dec 2026): [website, role]. */
+const DM={'Gradial':['gradial.com','CTO'],'Sandstone':['sandstone.com','Co-Founder'],'HappyRobot':['happyrobot.ai','Co-Founder'],'Knight FinTech':['knightfintech.com','VP Engineering'],'Elyos AI':['elyos.ai','Co-CEO'],'Higharc':['higharc.com','VP Engineering'],'MIND':['mind.io','Co-Founder']};
+const LISTED=RESEARCHED.filter(r=>DM[r[0]]);
+function rShown(){return Array.from({length:Math.min(RS.n,LISTED.length)},(_,i)=>LISTED[(RS.at+i)%LISTED.length])}
+function rContact(r){return (RS.contact||{})[r[0]]||null}
+function rNeed(){return rShown().filter(r=>!rContact(r))}
+function rWho(r){const c=rContact(r);return c?'<b>'+esc(c.name)+'</b><div class="muted sm">'+esc(c.title)+'</div><div class="sm mono">'+esc(c.email)+'</div>':esc(DM[r[0]][1])+'<div class="muted sm">listed in Hunter</div>'}
+function rGetBtn(){const n=rNeed().length;if(!n)return '';return CAP.mcp?'<button class="btn" data-a="rContacts" '+(U.rbusy?'disabled':'')+'>'+(U.rbusy?'Asking Hunter\u2026':'Get emails from Hunter (up to '+n+' credit'+(n===1?'':'s')+')')+'</button>':'<span class="hint">Emails can be fetched and sent only on the claude.ai page.</span>'}
+async function rContacts(){
+  if(U.rbusy||!CAP.mcp||isPaused())return;
+  U.rbusy=true;render();RS.contact=RS.contact||{};let got=0,why='';
+  for(const r of rNeed()){
+    try{
+      const pv=pl(await mc(HU,'Preview-People',{domains:[DM[r[0]][0]],job_titles:HTITLES,limit:25}))||{};
+      const people=(((pv.data||[])[0]||{}).people||[]).filter(x=>!/field/i.test(x.position||''));
+      const hit=pickPerson(people);
+      if(!hit){why=r[0]+': no one in these roles.';continue}
+      const res=pl(await mc(HU,'Reveal-Emails',{reveal_handles:[hit.reveal_handle],confirmed_credit_use:true}))||{};
+      const d=(res.data||[])[0]||{};
+      if(!okEmail(d.email)){why=r[0]+': Hunter returned no email.';continue}
+      RS.contact[r[0]]={name:[d.first_name,d.last_name].filter(Boolean).join(' ')||hit.name,first:d.first_name||String(hit.name).split(' ')[0],title:d.position||hit.position,email:d.email};got++;rSave();render();
+    }catch(e){why=errMsg(e);break}
+  }
+  U.rbusy=false;rSave();render();toast(got+' contact'+(got===1?'':'s')+' found. '+why);
+}
+async function rDeliver(kind){
+  const r=LISTED.find(x=>x[0]===U.rsel),c=r&&rContact(r);
+  if(!r||!c||U.rsending||RS.done[r[0]]||isPaused())return;
+  const subject=document.getElementById('rsubj').value.trim(),body=document.getElementById('rbody').value;
+  if(!subject||/\[(first name|Your name)\]/i.test(body)){toast('Add a subject and your name before sending.');return}
+  if(kind==='send'&&U.rconfirm!==r[0]){U.rconfirm=r[0];render();return}
+  U.rsending=true;U.rconfirm=null;render();
+  try{
+    const res=await mc(GM,kind==='send'?'send_message':'create_draft',{to:[c.email],subject,body});
+    if(res&&res.isError)throw{message:'Gmail did not accept the message.'};
+    U.rsending=false;rDecide(kind==='send'?'sent':'saved to Gmail drafts');toast(kind==='send'?'Sent to '+c.email:'Saved in Gmail drafts.');
+  }catch(e){U.rsending=false;render();toast(errMsg(e)+' Check your Gmail Sent folder before trying again.')}
+}
 function rDraft(r){
   const fw=r[4].match(/SOC 2|ISO 27001|GDPR/g)||['SOC 2','ISO 27001'];
   const list=fw.length>1?fw.slice(0,-1).join(', ')+' and '+fw[fw.length-1]:fw[0];
-  return Object.assign({subject:r[0]+': '+list+' without the spreadsheet work',
+  const d=Object.assign({subject:r[0]+': '+list+' without the spreadsheet work',
     body:'Hi [first name],\n\nCongratulations on your '+r[1]+' funding. I was reading about your work: '+r[3]+'.\n\nCompanies doing this kind of work are often asked for '+list+' before a customer signs. Sprinto automates the evidence collection and control monitoring behind it, so your team spends less time on screenshots and spreadsheets.\n\nIf you already have this covered, no problem. If not, would 30 minutes work this week or next? I am free on weekdays between 10:00 and 18:00 IST.\n\n[Your name]'},RS.edit[r[0]]||{});
+  const c=rContact(r);if(c)d.body=d.body.replace('[first name]',()=>c.first);if(RS.sender)d.body=d.body.replace('[Your name]',()=>RS.sender);
+  return d;
 }
 function rQueue(){return rShown().filter(r=>!RS.done[r[0]])}
 function researchedReview(){
@@ -1529,15 +1570,19 @@ function researchedReview(){
   const foot=done.length?'<p class="hint">'+done.map(r=>esc(r[0])+': '+RS.done[r[0]]).join(' \u00b7 ')+' <button class="link sm" data-a="rReset">Undo all</button></p>':'';
   if(!q.length)return '<div class="wrap"><section class="card empty">All '+RS.n+' emails shown on the list have been handled.'+foot+'<br><button class="btn primary" data-a="nav" data-v="list">Run the agent for more companies</button></section></div>';
   const r=q.find(x=>x[0]===U.rsel)||q[0];U.rsel=r[0];const d=rDraft(r);
-  return '<div class="wrap"><div class="split"><div class="qlist"><div class="sec">Waiting for you ('+q.length+')</div>'+q.map(x=>'<button class="qi" data-a="rSel" data-id="'+esc(x[0])+'" aria-current="'+(x[0]===r[0])+'"><div class="meta"><b>'+esc(x[0])+'</b></div><div class="snip">'+esc(x[1])+' \u00b7 Security lead, else CTO</div></button>').join('')+'</div>'+
+  return '<div class="wrap"><div class="split"><div class="qlist"><div class="sec">Waiting for you ('+q.length+')</div>'+q.map(x=>'<button class="qi" data-a="rSel" data-id="'+esc(x[0])+'" aria-current="'+(x[0]===r[0])+'"><div class="meta"><b>'+esc(x[0])+'</b></div><div class="snip">'+esc(x[1])+' \u00b7 '+esc(rContact(x)?rContact(x).name:DM[x[0]][1])+'</div></button>').join('')+'</div>'+
   '<section class="card stack"><div><h2>'+esc(r[0])+'</h2><p class="muted sm">'+esc(r[1])+' \u00b7 '+esc(r[2])+' \u00b7 <a href="'+r[5]+'" target="_blank" rel="noopener">Source article</a></p><p class="muted sm">Why Sprinto may fit (our view): '+esc(r[4])+'</p></div>'+
+  '<div class="row"><div><span class="muted sm">To</span><div>'+rWho(r)+'</div></div>'+rGetBtn()+'</div>'+
+  '<label class="f">Your name (signs the email)<input type="text" id="rsender" value="'+esc(RS.sender||'')+'"></label>'+
   '<label class="f">Subject<input type="text" id="rsubj" value="'+esc(d.subject)+'"></label><label class="f">Email<textarea id="rbody" rows="15">'+esc(d.body)+'</textarea></label>'+
-  '<div class="row"><button class="btn primary" data-a="rApprove">Approve and copy</button><button class="btn" data-a="rRegen">Reset text</button><button class="btn danger ghost" data-a="rSkip">Skip company</button></div>'+
-  '<p class="hint">Nothing is sent from here. Add the contact\u2019s first name and yours, then paste into your email.</p>'+foot+'</section></div></div>';
+  '<div class="row">'+(CAP.mcp&&rContact(r)?'<button class="btn primary" data-a="rSend" '+(U.rsending?'disabled':'')+'>'+(U.rsending?'Working\u2026':U.rconfirm===r[0]?'Click again to send to '+esc(rContact(r).email):'Send with Gmail')+'</button><button class="btn" data-a="rDraftGmail" '+(U.rsending?'disabled':'')+'>Save to Gmail drafts</button>':'')+'<button class="btn" data-a="rApprove">Approve and copy</button><button class="btn" data-a="rRegen">Reset text</button><button class="btn danger ghost" data-a="rSkip">Skip company</button></div>'+
+  '<p class="hint">Send with Gmail asks for a second click and sends one email at a time.</p>'+foot+'</section></div></div>';
 }
 function rDecide(word){RS.done[U.rsel]=word;U.rsel=null;rSave();render()}
 document.addEventListener('input',e=>{
+  if(e.target&&e.target.id==='rsender'){const old=RS.sender||'[Your name]',b=document.getElementById('rbody');RS.sender=e.target.value;const i=b.value.lastIndexOf('\n\n');b.value=b.value.slice(0,i+2)+(b.value.slice(i+2)===old?(RS.sender||'[Your name]'):b.value.slice(i+2));if(RS.edit[U.rsel])RS.edit[U.rsel].body=b.value;rSave();return}
   if(!e.target||(e.target.id!=='rsubj'&&e.target.id!=='rbody'))return;
+  U.rconfirm=null;
   RS.edit[U.rsel]={subject:document.getElementById('rsubj').value,body:document.getElementById('rbody').value};rSave();
 });
 document.addEventListener('click',e=>{
