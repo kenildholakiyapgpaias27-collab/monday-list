@@ -24,3 +24,6 @@ Deploy as a static site with no build command. The output folder is the reposito
 Live mode needs Claude, Gmail, Google Calendar, Google Sheets, n8n and Hunter connectors, which only claude.ai provides to its own pages. Running live mode elsewhere needs a backend that holds the API keys in environment variables.
 
 No API keys are stored in this repository.
+
+## Saved contacts
+Contacts already found in Hunter can be set in the host's `CONTACTS` environment variable, so no email address is stored in this repository.
