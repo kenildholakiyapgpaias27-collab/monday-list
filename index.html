@@ -694,7 +694,7 @@ function viewOverview(){
   if(up)next.push(['Next call: '+byId(up.cid).name+' on '+fmtDate(up.start)+' at '+fmtTime(up.start)+' IST.','calendar','Calendar']);
   if(C.length&&!next.length)next.push(['Nothing waiting. Advance the clock or simulate a reply to see the next steps.','inbox','Replies']);
   return '<div class="wrap">'+
-  '<div class="banner"><b>How this works.</b> Hand it a list of websites. It decides who fits, finds the right person, drafts the email and waits for you. After you send, it sorts the replies, offers call times and books them. Your edits turn into style rules. '+(LIVE?'You are in live mode: research, drafts, replies, calendar and the CRM sheet use your connected accounts.':'Everything here runs on simulated data, so you can walk the whole loop in a couple of minutes. '+(STATIC?'Live mode, with real companies and email, works only on claude.ai.':'Switch to live mode in the Playbook to connect your accounts.')+'')+'</div>'+
+  '<div class="banner"><b>How this works.</b> The Top 10 list shows companies that fit Sprinto. In live mode it also finds the right person, drafts the email and waits for you. After you send, it sorts the replies, offers call times and books them. Your edits turn into style rules. '+(LIVE?'You are in live mode: research, drafts, replies, calendar and the CRM sheet use your connected accounts.':''+(STATIC?'Live mode, with real companies and email, works only on claude.ai.':'Switch to live mode in the Playbook to connect your accounts.')+'')+'</div>'+
   '<div class="tiles">'+[[analyzed,'companies read'],[C.filter(c=>c.verdict==='yes').length,'good fits'],[sent,'emails approved and sent'],[rep,'replies received'],[S.meetings.length,'calls booked'],[hrs.toFixed(1)+' h','research and drafting saved']].map(t=>'<div class="tile"><b>'+t[0]+'</b><span>'+t[1]+'</span></div>').join('')+'</div>'+
   '<div class="flow">'+[['1. Qualify','Reads each site against a written checklist.'],['2. Draft','Finds the person, writes a one-off email. You approve.'],['3. Replies','Sorts every reply and proposes the answer.'],['4. Calendar','Offers 30 min slots, books and invites.'],['5. CRM','Keeps every status current.'],['6. Learn','Your edits become rules for the next draft.']].map(f=>'<div><b>'+f[0]+'</b>'+f[1]+'</div>').join('')+'</div>'+
   '<div class="grid2"><section class="card"><div class="card-head"><h2>Next up</h2></div><div class="next">'+next.map(n=>'<div class="it"><span>'+esc(n[0])+'</span><button class="btn sm primary" data-a="nav" data-v="'+n[1]+'">'+esc(n[2])+'</button></div>').join('')+'</div></section>'+
@@ -780,8 +780,8 @@ function viewList(){
   const n=parseDomains(S.listText||'').length;
   const bn=LIVE?listBanner():'';
   const rows=LIVE?[...S.companies].sort((a,b)=>{const w=c=>c.status==='analyzing'?-1:c.status==='error'?3:U.rank&&U.rank[c.id]?0:c.gateFail?2:1;return w(a)-w(b)||(U.rank&&U.rank[a.id]||99)-(U.rank&&U.rank[b.id]||99)||(b.score||0)-(a.score||0)}):S.companies;
-  return '<div class="wrap">'+bn+researchedCard()+(LIVE?discCard():'')+''+(LIVE?'':'<section class="card"><div class="card-head"><div><h2>Practice run (simulated)</h2><p class="muted">Made-up companies, only for showing the email, reply and booking steps. One website per line. Eight to fifteen is typical. Try your own domains too: unknown ones get a simulated read.</p></div></div><label class="f">Company websites<textarea id="listText" rows="7" placeholder="ledgerloop.io&#10;kestrelhd.com&#10;pagebridge.io" '+(U.running?'disabled':'')+'>'+esc(S.listText||'')+'</textarea></label><div class="row" style="margin-top:12px"><button class="btn primary" data-a="run" '+(U.running?'disabled':'')+'>'+(U.running?'Reading sites\u2026':'Run the agent')+'</button><button class="btn primary" data-a="findCands">'+(STATIC?'Build the practice list':'Build this week\'s list from news feeds')+'</button><span class="muted sm" id="listCount">'+n+' website'+(n===1?'':'s')+' recognised</span></div></section>')+
-  (S.companies.length?(LIVE?liveTables(rows):'<section class="card flush"><div class="tbl"><table><thead><tr><th>Company</th><th>Fit</th><th>Why it made the list</th><th>Who to email</th><th>Next</th></tr></thead><tbody>'+rows.map(rowList).join('')+'</tbody></table></div></section>')+(LIVE?emailsCard():'')+'<p class="hint">'+(LIVE?'Every score comes from the rubric in the Playbook and cites a page URL. No URL, no points.':'Every score is the sum of the checklist rows in the Playbook, each tied to a page you can open. Change the weights there and re-score.')+'</p>':'<section class="card empty">'+(LIVE?'No list yet. Click Build a new top 10 list above.':'No practice list yet.')+'</section>')+'</div>';
+  return '<div class="wrap">'+bn+researchedCard()+(LIVE?discCard():'')+
+  (LIVE?(S.companies.length?liveTables(rows)+emailsCard()+'<p class="hint">Every score comes from the rubric in the Playbook and cites a page URL. No URL, no points.</p>':'<section class="card empty">No list yet. Click Build a new top 10 list above.</section>'):'')+'</div>';
 }
 
 function viewReview(){
@@ -1425,7 +1425,7 @@ const A={
     const engaged=c=>['sent','replied','booked','scheduling','declined','dnc','paused','snoozed','stopped','gdraft'].includes(c.status)||S.meetings.some(m=>m.cid===c.id);
     S.companies=S.companies.filter(engaged);S.companies.forEach(c=>{c.run=-1});
     S.runs=[];S.curRun=0;S.cands=[];U.disc={busy:false,msg:'Lists reset. Companies you have emailed stay in Replies and the CRM.'};U.rank={};save();render();toast('Lists reset.')},
-  pick(d){U.pickN=+d.n;U.pickAt=((U.pickRuns||0)*+d.n)%RESEARCHED.length;U.pickRuns=(U.pickRuns||0)+1;render()},
+  pick(d){U.pickN=+d.n;U.pickRuns=(U.pickRuns||0)+1;U.pickAt=(U.pickRuns*+d.n)%RESEARCHED.length;render()},
   findCands(){if(STATIC)return buildWeek();if(!LIVE){A.mode();toast('Switched to live mode. Click the button again to start.');return}return findCandidates()},
   researchCands(){return researchCands()},
   exp(d){U.exp[d.id]=!U.exp[d.id];render()},
@@ -1501,7 +1501,7 @@ const RESEARCHED=[
  ['MIND','Series B','$72M, Sep 2026','Data loss prevention software for enterprises','Security vendor selling to enterprises; its own SOC 2 and ISO 27001 matter to buyers.','https://www.securityweek.com/mind-secures-72-million-for-ai-powered-dlp/']
 ];
 function researchedCard(){
-  const n=U.pickN||0,start=U.pickAt||0;
+  const n=U.pickN||10,start=U.pickAt||0;
   const rows=Array.from({length:n},(_,i)=>RESEARCHED[(start+i)%RESEARCHED.length]);
   return '<section class="card"><div class="card-head"><div><h2>Companies that fit Sprinto</h2><p class="muted">Real SaaS companies, Series A to C, likely to need SOC 2, ISO 27001 or GDPR. Researched from funding news on 23 December 2026. Contact names and emails are not looked up here.</p></div></div><div class="row"><button class="btn primary" data-a="pick" data-n="5">Run agent: show 5</button><button class="btn primary" data-a="pick" data-n="10">Run agent: show 10</button></div>'+
   (n?'<div class="tbl" style="margin-top:12px"><table><thead><tr><th>Company</th><th>Funding</th><th>What they do</th><th>Why Sprinto fits (our view)</th><th>Who to contact</th><th>Source</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><b>'+esc(r[0])+'</b></td><td>'+esc(r[1])+'<div class="muted sm">'+esc(r[2])+'</div></td><td>'+esc(r[3])+'</td><td>'+esc(r[4])+'</td><td>Security lead, else CTO</td><td><a href="'+r[5]+'" target="_blank" rel="noopener">Article</a></td></tr>').join('')+'</tbody></table></div>':'')+'</section>';
